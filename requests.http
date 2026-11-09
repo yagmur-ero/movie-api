@@ -15,7 +15,8 @@ Content-Type: application/json
 {
     "title": "Blade Runner",
     "director": "Ridley Scott",
-    "year": 1982
+    "year": 1982,
+    "genre": "Sci-fi"
 }
 
 ### Invalid movie
@@ -26,3 +27,53 @@ Content-Type: application/json
 {
     "director": "Nobody"
 }
+
+### Partially update a movie
+PATCH http://localhost:3000/movies/1
+Content-Type: application/json
+
+{
+  "genre": "Sci-fi",
+  "year": 1982
+}
+
+### Delete a movie
+DELETE http://localhost:3000/movies/2
+
+### filter by genre
+GET http://localhost:3000/movies?genre=sci-fi
+
+### filter by minYear 
+
+GET http://localhost:3000/movies?minYear=2000
+
+### filter and sort
+
+GET http://localhost:3000/movies?genre=Sci-Fi&minYear=2000&sort=year
+
+### no match
+
+GET http://localhost:3000/movies?genre=Horror
+
+### invalid minYear 
+
+GET http://localhost:3000/movies?minYear=invalid
+
+### invalid sort 
+
+GET http://localhost:3000/movies?sort=abc
+
+### sort by title 
+
+GET http://localhost:3000/movies?sort=title
+
+### route not found 
+
+GET http://localhost:3000/does-not-exist
+
+### wrong JSON for error handler 
+
+POST http://localhost:3000/movies
+Content-Type: application/json
+
+{ "title": }
