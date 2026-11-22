@@ -1,79 +1,94 @@
-### Get all movies
-GET http://localhost:3000/movies
+### 1. Database health
+GET http://localhost:3001/health/database
 
-### Get movie by ID
-GET http://localhost:3000/movies/1
+### 2. GET all movies
+GET http://localhost:3001/movies
 
-### Movie that doesn't exist
-GET http://localhost:3000/movies/999
+### 3a. GET existing movie
+GET http://localhost:3001/movies/1
 
-### Create a new movie
+### 3b. GET missing movie
+GET http://localhost:3001/movies/999
 
-POST http://localhost:3000/movies 
+### 3c. GET invalid id
+GET http://localhost:3001/movies/abc
+
+### 4a. POST valid movie
+POST http://localhost:3001/movies
 Content-Type: application/json
 
 {
-    "title": "Blade Runner",
-    "director": "Ridley Scott",
-    "year": 1982,
-    "genre": "Sci-fi"
+  "title": "Arrival",
+  "director": "Denis Villeneuve",
+  "year": 2016
 }
 
-### Invalid movie
-
-POST http://localhost:3000/movies
+### 4b. POST invalid movie (no title, no year)
+POST http://localhost:3001/movies
 Content-Type: application/json
 
 {
-    "director": "Nobody"
+  "director": "Nobody"
 }
 
-### Partially update a movie
-PATCH http://localhost:3000/movies/1
+### 5a. PUT complete
+PUT http://localhost:3001/movies/1
 Content-Type: application/json
 
 {
-  "genre": "Sci-fi",
-  "year": 1982
+  "title": "Inception (Director's Cut)",
+  "director": "Christopher Nolan",
+  "year": 2010
 }
 
-### Delete a movie
-DELETE http://localhost:3000/movies/2
-
-### filter by genre
-GET http://localhost:3000/movies?genre=sci-fi
-
-### filter by minYear 
-
-GET http://localhost:3000/movies?minYear=2000
-
-### filter and sort
-
-GET http://localhost:3000/movies?genre=Sci-Fi&minYear=2000&sort=year
-
-### no match
-
-GET http://localhost:3000/movies?genre=Horror
-
-### invalid minYear 
-
-GET http://localhost:3000/movies?minYear=invalid
-
-### invalid sort 
-
-GET http://localhost:3000/movies?sort=abc
-
-### sort by title 
-
-GET http://localhost:3000/movies?sort=title
-
-### route not found 
-
-GET http://localhost:3000/does-not-exist
-
-### wrong JSON for error handler 
-
-POST http://localhost:3000/movies
+### 5b. PUT incomplete
+PUT http://localhost:3001/movies/1
 Content-Type: application/json
 
-{ "title": }
+{
+  "title": "Inception"
+}
+
+### 6a. PATCH one field
+PATCH http://localhost:3001/movies/1
+Content-Type: application/json
+
+{
+  "year": 2000
+}
+
+### 6b. PATCH empty
+PATCH http://localhost:3001/movies/2
+Content-Type: application/json
+
+{}
+
+### 7a. DELETE movie
+DELETE http://localhost:3001/movies/1
+
+### 7b. DELETE same movie again
+DELETE http://localhost:3001/movies/4
+
+### 8a. Filter by director
+GET http://localhost:3001/movies?director=christopher%20nolan
+
+### 8b. Filter by year
+GET http://localhost:3001/movies?year=2019
+
+### 8c. Sort by year
+GET http://localhost:3001/movies?sortBy=year
+
+### 8d. Sort by title
+GET http://localhost:3001/movies?sortBy=title
+
+### 8e. Filter and sort together
+GET http://localhost:3001/movies?director=bong%20joon-ho&sortBy=title
+
+### 8f. Invalid year
+GET http://localhost:3001/movies?year=abc
+
+### 8g. Invalid sortBy
+GET http://localhost:3001/movies?sortBy=hello
+
+### 9. Route not found
+GET http://localhost:3001/does-not-exist
