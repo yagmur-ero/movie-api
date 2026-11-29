@@ -3,6 +3,8 @@ const express = require ("express");
 const morgan = require ("morgan"); 
 const pool = require("./db");  
 const movieRouter = require("./routes/movies");
+const notFoundHandler = require("./middleware/notFoundHandler");
+const errorHandler = require("./middleware/errorHandler");
 const app = express();
 
 app.use(express.json());
@@ -47,4 +49,6 @@ app.use((err, req, res, next) => {
     }
   });
 });
+app.use(notFoundHandler);
+app.use(errorHandler);
 app.listen(process.env.PORT);

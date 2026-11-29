@@ -1,4 +1,4 @@
-const pool = require("../db");
+const movieModel = require("../models/movieModel");
 
 function validateMovie(body, partial = false) {
   const errors = [];
@@ -44,12 +44,10 @@ function validateMovie(body, partial = false) {
 }
 
 async function getMovies(req, res, next) {
-  const conditions = [];
-  const values = [];
+  const filters = {};
 
   if (req.query.director !== undefined) {
-    values.push(req.query.director);
-    conditions.push(`LOWER(director) = LOWER($${values.length})`);
+    filters.director = req.query.director;
   }
 
   if (req.query.year !== undefined) {
@@ -57,50 +55,32 @@ async function getMovies(req, res, next) {
     if (!Number.isInteger(year)) {
       return res.status(400).json({ error: { code: "INVALID_QUERY_PARAMETER", message: "year must be an integer" } });
     }
-    values.push(year);
-    conditions.push(`release_year = $${values.length}`);
+    filters.year = year;
   }
 
-  const sortColumns = {
-    id: "id",
-    year: "release_year",
-    title: "title"
-  };
   const sortBy = req.query.sortBy || "id";
-  const sortColumn = sortColumns[sortBy];
-  if (sortColumn === undefined) {
+  if (!["id", "year", "title"].includes(sortBy)) {
     return res.status(400).json({ error: { code: "INVALID_QUERY_PARAMETER", message: "sortBy must be id, year or title" } });
   }
-
-  let sql = "SELECT id, title, director, release_year AS year FROM movies";
-  if (conditions.length > 0) {
-    sql += " WHERE " + conditions.join(" AND ");
-  }
-  sql += ` ORDER BY ${sortColumn}`;
+  filters.sortBy = sortBy;
 
   try {
-    const result = await pool.query(sql, values);
-    res.json(result.rows);
+    const movies = await movieModel.findAll(filters);
+    res.json(movies);
   } catch (error) {
     next(error);
   }
 }
 
 async function getMovieById(req, res, next) {
-  const id = Number(req.params.id);
+    const id = res.locals.movieId;
 
-  if (!Number.isInteger(id) || id < 1) {
-    return res.status(400).json({ error: { code: "INVALID_ID", message: "id must be a positive integer" } });
-  }
   try {
-    const result = await pool.query(
-      "SELECT id, title, director, release_year AS year FROM movies WHERE id = $1",
-      [id]
-    );
-    if (result.rows.length === 0) {
+    const movie = await movieModel.findById(id);
+    if (movie === null) {
       return res.status(404).json({ error: { code: "MOVIE_NOT_FOUND", message: "Movie not found" } });
     }
-    res.json(result.rows[0]);
+    res.json(movie);
   } catch (error) {
     next(error);
   }
@@ -109,59 +89,45 @@ async function getMovieById(req, res, next) {
 async function addMovie(req, res, next) {
   const body = req.body || {};
   const errors = validateMovie(body);
-
   if (errors.length > 0) {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Movie data is invalid", details: errors } });
   }
+
   try {
-    const result = await pool.query(
-      `INSERT INTO movies (title, director, release_year)
-       VALUES ($1, $2, $3)
-       RETURNING id, title, director, release_year AS year`,
-      [body.title, body.director, body.year]
-    );
-    res.location(`/movies/${result.rows[0].id}`);
-    res.status(201).json(result.rows[0]);
+    const movie = await movieModel.create(body);
+    res.location(`/movies/${movie.id}`);
+    res.status(201).json(movie);
   } catch (error) {
     next(error);
   }
 }
 
 async function replaceMovie(req, res, next) {
-  const id = Number(req.params.id);
-
-  if (!Number.isInteger(id) || id < 1) {
+  const id = parseId(req);
+  if (id === null) {
     return res.status(400).json({ error: { code: "INVALID_ID", message: "id must be a positive integer" } });
   }
+
   const body = req.body || {};
   const errors = validateMovie(body);
-
   if (errors.length > 0) {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Movie data is invalid", details: errors } });
   }
 
   try {
-    const result = await pool.query(
-      `UPDATE movies
-       SET title = $1, director = $2, release_year = $3
-       WHERE id = $4
-       RETURNING id, title, director, release_year AS year`,
-      [body.title, body.director, body.year, id]
-    );
-
-    if (result.rows.length === 0) {
+    const movie = await movieModel.replace(id, body);
+    if (movie === null) {
       return res.status(404).json({ error: { code: "MOVIE_NOT_FOUND", message: "Movie not found" } });
     }
-
-    res.json(result.rows[0]);
+    res.json(movie);
   } catch (error) {
     next(error);
   }
 }
 
 async function updateMovie(req, res, next) {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id) || id < 1) {
+  const id = parseId(req);
+  if (id === null) {
     return res.status(400).json({ error: { code: "INVALID_ID", message: "id must be a positive integer" } });
   }
 
@@ -171,58 +137,30 @@ async function updateMovie(req, res, next) {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Movie data is invalid", details: errors } });
   }
 
-  const allowedFields = {
-    title: "title",
-    director: "director",
-    year: "release_year"
-  };
-
-  const setClauses = [];
-  const values = [];
-
-  for (const key in allowedFields) {
-    if (body[key] !== undefined) {
-      values.push(body[key]);
-      setClauses.push(`${allowedFields[key]} = $${values.length}`);
-    }
-  }
-
-  if (setClauses.length === 0) {
+  if (body.title === undefined && body.director === undefined && body.year === undefined) {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "At least one of title, director or year is required" } });
   }
 
-  values.push(id);
-  const sql = `
-    UPDATE movies
-    SET ${setClauses.join(", ")}
-    WHERE id = $${values.length}
-    RETURNING id, title, director, release_year AS year
-  `;
-
   try {
-    const result = await pool.query(sql, values);
-    if (result.rows.length === 0) {
+    const movie = await movieModel.update(id, body);
+    if (movie === null) {
       return res.status(404).json({ error: { code: "MOVIE_NOT_FOUND", message: "Movie not found" } });
     }
-    res.json(result.rows[0]);
+    res.json(movie);
   } catch (error) {
     next(error);
   }
 }
 
 async function deleteMovie(req, res, next) {
-  const id = Number(req.params.id);
-
-  if (!Number.isInteger(id) || id < 1) {
+  const id = parseId(req);
+  if (id === null) {
     return res.status(400).json({ error: { code: "INVALID_ID", message: "id must be a positive integer" } });
   }
-  try {
-    const result = await pool.query(
-      "DELETE FROM movies WHERE id = $1 RETURNING id",
-      [id]
-    );
 
-    if (result.rows.length === 0) {
+  try {
+    const deleted = await movieModel.remove(id);
+    if (!deleted) {
       return res.status(404).json({ error: { code: "MOVIE_NOT_FOUND", message: "Movie not found" } });
     }
     res.status(204).send();
