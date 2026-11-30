@@ -1,48 +1,5 @@
 const movieModel = require("../models/movieModel");
 
-function validateMovie(body, partial = false) {
-  const errors = [];
-  const maximumYear = new Date().getFullYear() + 5;
-
-  if (!partial && body.title === undefined) {
-    errors.push("title is required");
-  }
-
-  if (
-    body.title !== undefined &&
-    (typeof body.title !== "string" || body.title.trim().length === 0)
-  ) {
-    errors.push("title must be a non-empty string");
-  }
-
-  if (!partial && body.year === undefined) {
-    errors.push("year is required");
-  }
-
-  if (
-    body.year !== undefined &&
-    (
-      !Number.isInteger(body.year) ||
-      body.year < 1888 ||
-      body.year > maximumYear
-    )
-  ) {
-    errors.push("year must be a valid integer");
-  }
-
-  if (!partial && body.director === undefined) {
-    errors.push("director is required");
-  }
-
-  if (
-    body.director !== undefined &&
-    (typeof body.director !== "string" || body.director.trim().length === 0)
-  ) {
-    errors.push("director must be a non-empty string");
-  }
-  return errors;
-}
-
 async function getMovies(req, res, next) {
   const filters = {};
 
@@ -73,7 +30,7 @@ async function getMovies(req, res, next) {
 }
 
 async function getMovieById(req, res, next) {
-    const id = res.locals.movieId;
+  const id = res.locals.movieId;
 
   try {
     const movie = await movieModel.findById(id);
@@ -87,14 +44,8 @@ async function getMovieById(req, res, next) {
 }
 
 async function addMovie(req, res, next) {
-  const body = req.body || {};
-  const errors = validateMovie(body);
-  if (errors.length > 0) {
-    return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Movie data is invalid", details: errors } });
-  }
-
   try {
-    const movie = await movieModel.create(body);
+    const movie = await movieModel.create(req.body);
     res.location(`/movies/${movie.id}`);
     res.status(201).json(movie);
   } catch (error) {
@@ -103,19 +54,10 @@ async function addMovie(req, res, next) {
 }
 
 async function replaceMovie(req, res, next) {
-  const id = parseId(req);
-  if (id === null) {
-    return res.status(400).json({ error: { code: "INVALID_ID", message: "id must be a positive integer" } });
-  }
-
-  const body = req.body || {};
-  const errors = validateMovie(body);
-  if (errors.length > 0) {
-    return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Movie data is invalid", details: errors } });
-  }
+  const id = res.locals.movieId;
 
   try {
-    const movie = await movieModel.replace(id, body);
+    const movie = await movieModel.replace(id, req.body);
     if (movie === null) {
       return res.status(404).json({ error: { code: "MOVIE_NOT_FOUND", message: "Movie not found" } });
     }
@@ -126,23 +68,10 @@ async function replaceMovie(req, res, next) {
 }
 
 async function updateMovie(req, res, next) {
-  const id = parseId(req);
-  if (id === null) {
-    return res.status(400).json({ error: { code: "INVALID_ID", message: "id must be a positive integer" } });
-  }
-
-  const body = req.body || {};
-  const errors = validateMovie(body, true);
-  if (errors.length > 0) {
-    return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Movie data is invalid", details: errors } });
-  }
-
-  if (body.title === undefined && body.director === undefined && body.year === undefined) {
-    return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "At least one of title, director or year is required" } });
-  }
+  const id = res.locals.movieId;
 
   try {
-    const movie = await movieModel.update(id, body);
+    const movie = await movieModel.update(id, req.body);
     if (movie === null) {
       return res.status(404).json({ error: { code: "MOVIE_NOT_FOUND", message: "Movie not found" } });
     }
@@ -153,10 +82,7 @@ async function updateMovie(req, res, next) {
 }
 
 async function deleteMovie(req, res, next) {
-  const id = parseId(req);
-  if (id === null) {
-    return res.status(400).json({ error: { code: "INVALID_ID", message: "id must be a positive integer" } });
-  }
+  const id = res.locals.movieId;
 
   try {
     const deleted = await movieModel.remove(id);

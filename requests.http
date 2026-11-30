@@ -1,97 +1,96 @@
-### 1. Database health
-GET http://localhost:3001/health/database
-
-### 2. GET all movies
+### 1. GET all movies (200)
 GET http://localhost:3001/movies
 
-### 3a. GET existing movie
-GET http://localhost:3001/movies/5
+### 2. Valid POST (201)
+# @name createMovie
+POST http://localhost:3001/movies
+Content-Type: application/json
 
-### 3b. GET missing movie
-GET http://localhost:3001/movies/999
+{
+  "title": "Interstellar",
+  "director": "Christopher Nolan",
+  "year": 2014
+}
 
-### 3c. GET invalid id
+### 3. GET existing movie (200)
+GET http://localhost:3001/movies/{{createMovie.response.body.$.id}}
+
+### 4. GET missing movie (404)
+GET http://localhost:3001/movies/999999
+
+### 5. Invalid movie ID (400)
 GET http://localhost:3001/movies/abc
 
-### Route not found (404)
-GET http://localhost:3001/does-not-exist
-
-### 4a. POST valid movie
+### 6. Missing required POST field (400)
 POST http://localhost:3001/movies
 Content-Type: application/json
 
 {
-  "title": "Arrival",
-  "director": "Denis Villeneuve",
-  "year": 2016
+  "title": "No Director",
+  "year": 2020
 }
 
-### 4b. POST invalid movie (no title, no year)
+### 7. Wrong data type (400)
 POST http://localhost:3001/movies
 Content-Type: application/json
 
 {
-  "director": "Nobody"
+  "title": "Wrong Year",
+  "director": "Someone",
+  "year": "two thousand"
 }
 
-### 5a. PUT complete
-PUT http://localhost:3001/movies/1
+### 8. Unknown property (400)
+POST http://localhost:3001/movies
 Content-Type: application/json
 
 {
-  "title": "Inception (Director's Cut)",
+  "title": "Extra Field",
+  "director": "Someone",
+  "year": 2020,
+  "rating": 10
+}
+
+### 9. Complete PUT (200)
+PUT http://localhost:3001/movies/{{createMovie.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "title": "Interstellar (Extended)",
   "director": "Christopher Nolan",
-  "year": 2010
+  "year": 2014
 }
 
-### 5b. PUT incomplete
-PUT http://localhost:3001/movies/1
+### 10. Incomplete PUT (400)
+PUT http://localhost:3001/movies/{{createMovie.response.body.$.id}}
 Content-Type: application/json
 
 {
-  "title": "Inception"
+  "title": "Only Title"
 }
 
-### 6a. PATCH one field
-PATCH http://localhost:3001/movies/1
+### 11. Valid PATCH with one field (200)
+PATCH http://localhost:3001/movies/{{createMovie.response.body.$.id}}
 Content-Type: application/json
 
 {
-  "year": 2000
+  "year": 2015
 }
 
-### 6b. PATCH empty
-PATCH http://localhost:3001/movies/2
+### 12. Empty PATCH (400)
+PATCH http://localhost:3001/movies/{{createMovie.response.body.$.id}}
 Content-Type: application/json
 
 {}
 
-### 7a. DELETE movie
-DELETE http://localhost:3001/movies/1
+### 13. DELETE existing movie (204)
+DELETE http://localhost:3001/movies/{{createMovie.response.body.$.id}}
 
-### 7b. DELETE same movie again
-DELETE http://localhost:3001/movies/4
+### 14. Repeat DELETE (404)
+DELETE http://localhost:3001/movies/{{createMovie.response.body.$.id}}
 
-### 8a. Filter by director
-GET http://localhost:3001/movies?director=christopher%20nolan
+### 15. Database health (200)
+GET http://localhost:3001/health/database
 
-### 8b. Filter by year
-GET http://localhost:3001/movies?year=2019
-
-### 8c. Sort by year
-GET http://localhost:3001/movies?sortBy=year
-
-### 8d. Sort by title
-GET http://localhost:3001/movies?sortBy=title
-
-### 8e. Filter and sort together
-GET http://localhost:3001/movies?director=bong%20joon-ho&sortBy=title
-
-### 8f. Invalid year
-GET http://localhost:3001/movies?year=abc
-
-### 8g. Invalid sortBy
-GET http://localhost:3001/movies?sortBy=hello
-
-### 9. Route not found
+### 16. Route not found (404)
 GET http://localhost:3001/does-not-exist
